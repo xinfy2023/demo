@@ -1,4 +1,4 @@
-﻿from config import search_config
+from config import search_config
 from typing import Optional, Tuple, List
 from src.engine.evaluation.static_eval import StaticEvaluator
 from src.engine.evaluation.stage_eval import StageEvaluator
@@ -20,6 +20,7 @@ class AlphaBetaSearch:
         self.max_ply = 128
         self.killers = [[None, None] for _ in range(self.max_ply)]
         self.history = {}
+        self.policy = None
 
     def search(self, board) -> Optional[Tuple[int,int,int,int]]:
         self.perf.reset(); self.perf.start()
@@ -28,9 +29,9 @@ class AlphaBetaSearch:
         alpha_root = -INF
         beta_root = INF
         for d in range(1, self.depth+1):
-            if search_config.USE_KILLER_MOVES:
+            if getattr(search_config, 'USE_KILLER_MOVES', True):
                 self.killers = [[None, None] for _ in range(self.max_ply)]
-            if search_config.USE_HISTORY:
+            if getattr(search_config, 'USE_HISTORY', True):
                 self.history.clear()
             score, mv = self._search_depth(board, d, alpha_root, beta_root)
             if mv is not None:
@@ -100,7 +101,7 @@ class AlphaBetaSearch:
             side_before = board.side_to_move
             captured = board._do(mv)
             gives_check = board.is_in_check(board.side_to_move)
-            do_lmr = (search_config.USE_LMR and depth >= 3 and (not is_capture) and (not gives_check) and idx >= 3 and (tt_move is None or mv != tt_move))
+            do_lmr = (getattr(search_config, 'USE_LMR', True) and depth >= 3 and (not is_capture) and (not gives_check) and idx >= 3 and (tt_move is None or mv != tt_move))
             if do_lmr:
                 r = 1
                 score = - self._alphabeta(board, depth-1-r, -alpha-1, -alpha, ply=ply+1, move_index=idx)
@@ -116,9 +117,9 @@ class AlphaBetaSearch:
                 alpha = best
             if alpha >= beta:
                 if not is_capture:
-                    if search_config.USE_KILLER_MOVES:
+                    if getattr(search_config, 'USE_KILLER_MOVES', True):
                         self._update_killers(mv, ply)
-                    if search_config.USE_HISTORY:
+                    if getattr(search_config, 'USE_HISTORY', True):
                         self._update_history(move=mv, side=side_before, depth=depth)
                 self.perf.beta_cutoffs += 1
                 self.perf.prunes += (len(moves) - idx - 1)
@@ -159,24 +160,35 @@ class AlphaBetaSearch:
 
     def _order_moves(self, board, moves, tt_move=None, ply: int=0):
         scored = []
+        use_policy = (self.policy is not None) and getattr(search_config, 'USE_POLICY_NET_ORDERING', False)
+        policy_scores = None
+        if use_policy:
+            try:
+                policy_scores = self.policy.score_moves(board, moves)
+            except Exception as e:
+                print(f'[policy] infer failed: {e}')
+                use_policy = False
         for mv in moves:
-            score = 0
+            score = 0.0
             if tt_move is not None and mv == tt_move:
-                score += 1_000_000
+                score += 1_000_000.0
             fc, fr, tc, tr = mv
             if board._get(tc, tr) != EMPTY:
-                score += 10_000 + mvv_lva(board, mv)
-                score += max(0, see(board, mv)) * 10
+                score += 10_000.0 + mvv_lva(board, mv)
+                score += max(0, see(board, mv)) * 10.0
             else:
-                if search_config.USE_KILLER_MOVES:
-                    k1, k2 = self.killers[ply]
-                    if mv == k1:
-                        score += 5_000
-                    elif mv == k2:
-                        score += 4_000
-                if search_config.USE_HISTORY:
-                    move_id = self._move_id(mv)
-                    score += self.history.get((board.side_to_move, move_id), 0)
+                if use_policy and policy_scores is not None:
+                    score += 5_000.0 + float(policy_scores.get(mv, 0.0))
+                else:
+                    if getattr(search_config, 'USE_KILLER_MOVES', True):
+                        k1, k2 = self.killers[ply]
+                        if mv == k1:
+                            score += 5_000.0
+                        elif mv == k2:
+                            score += 4_000.0
+                    if getattr(search_config, 'USE_HISTORY', True):
+                        move_id = self._move_id(mv)
+                        score += self.history.get((board.side_to_move, move_id), 0)
             scored.append((score, mv))
         scored.sort(reverse=True)
         return [mv for _, mv in scored]
@@ -199,4 +211,3 @@ class AlphaBetaSearch:
         key = (side, move_id)
         bonus = depth * depth
         self.history[key] = self.history.get(key, 0) + bonus
-

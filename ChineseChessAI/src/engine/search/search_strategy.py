@@ -1,4 +1,4 @@
-﻿from config import search_config
+from config import search_config
 from src.engine.search.alpha_beta import AlphaBetaSearch
 from src.engine.evaluation.stage_eval import StageEvaluator
 import json, os
@@ -26,15 +26,10 @@ class SearchStrategy:
                 evaluator=eval_inst
             )
         elif strategy == "hybrid":
-            try:
-                from src.learning.inferencer import MoveOrderInferencer
-                move_orderer = MoveOrderInferencer(model_path=search_config.LEARNING_MODEL_PATH)
-            except Exception:
-                move_orderer = None
             return AlphaBetaSearch(
                 depth=search_config.MAX_DEPTH,
                 use_tt=search_config.USE_TT,
-                move_orderer=move_orderer
+                move_orderer=None
             )
         elif strategy == "mcts":
             from src.engine.search.mcts import MCTSSearch

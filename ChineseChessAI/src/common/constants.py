@@ -1,18 +1,23 @@
-﻿# Piece and color constants for Chinese chess
+﻿
+
 RED = 1
 BLACK = -1
 EMPTY = 0
 
-# Piece types
-K = 1  # King (Shuai/Jiang)
-R = 2  # Rook (Che)
-N = 3  # Knight (Ma)
-C = 4  # Cannon (Pao)
-E = 5  # Elephant/Bishop (Xiang)
-A = 6  # Advisor/Mandarin (Shi)
-P = 7  # Pawn/Soldier (Bing/Zu)
+K = 1  
 
-# Material values (basic, will be refined in evaluation)
+R = 2  
+
+N = 3  
+
+C = 4  
+
+E = 5  
+
+A = 6  
+
+P = 7  
+
 MATERIAL = {
     K: 100000,
     R: 500,
@@ -23,13 +28,11 @@ MATERIAL = {
     P: 60,
 }
 
-# Board dimensions
 BOARD_COLS = 9
 BOARD_ROWS = 10
 
-# UCCI helpers
 FILES = 'abcdefghi'
-RANKS = '0123456789'  # y from top(0) to bottom(9)
+RANKS = '0123456789'  
 
 def to_index(col: int, row: int) -> int:
     return row * BOARD_COLS + col
@@ -44,7 +47,6 @@ def cr_to_ucci(col: int, row: int) -> str:
     return f"{FILES[col]}{RANKS[row]}"
 
 def ucci_to_cr(s: str):
-    # expects like 'a0'..'i9'
     col = FILES.index(s[0])
     row = RANKS.index(s[1])
     return col, row

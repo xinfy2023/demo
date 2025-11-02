@@ -3,7 +3,6 @@ from typing import Tuple
 
 class StageEvaluator:
     def __init__(self, weights: dict | None = None):
-        # Base weights (can be tuned)
         self.W_ADVISOR_OPEN = 40
         self.W_ADVISOR_END = 20
         self.W_ELEPHANT_OPEN = 40
@@ -14,15 +13,16 @@ class StageEvaluator:
         self.W_PAWN_CROSS_END = 60
         self.W_PAWN_ADV_OPEN = 5
         self.W_PAWN_ADV_END = 10
-        # New features
-        self.W_MOBILITY_OPEN = 1     # per move
+        self.W_MOBILITY_OPEN = 1     
+
         self.W_MOBILITY_END = 1
-        self.W_BLOCKED_KNIGHT = 3    # per blocked leg
-        self.W_BLOCKED_ELEPHANT = 2  # per blocked eye
+        self.W_BLOCKED_KNIGHT = 3    
+
+        self.W_BLOCKED_ELEPHANT = 2  
+
         if weights:
             self.set_weights(weights)
 
-    # Weight helpers
     def get_weights(self) -> dict:
         return {
             'W_ADVISOR_OPEN': self.W_ADVISOR_OPEN,
@@ -46,15 +46,14 @@ class StageEvaluator:
             if hasattr(self, k):
                 setattr(self, k, v)
 
-    # Main eval
     def evaluate(self, board) -> int:
-        phase = self._compute_phase(board)  # 0..1, 0=open, 1=end
+        phase = self._compute_phase(board)  
+
         mat = 0
         red_counts = {A:0, E:0, P:0}
         black_counts = {A:0, E:0, P:0}
         red_pawn_adv = 0
         black_pawn_adv = 0
-        # mobility and blocked
         red_mob = 0
         black_mob = 0
         red_blk_kn = 0
@@ -80,7 +79,6 @@ class StageEvaluator:
                 else:
                     if r <= 4:
                         black_pawn_adv += (5 - r)
-            # mobility counts (pseudo-legal)
             if p == R:
                 m = len(board._rook_moves(c, r))
                 if color == RED: red_mob += m
@@ -89,7 +87,6 @@ class StageEvaluator:
                 m = len(board._knight_moves(c, r))
                 if color == RED: red_mob += m
                 else: black_mob += m
-                # blocked legs
                 blegs = self._knight_blocked_legs(board, c, r)
                 if color == RED: red_blk_kn += blegs
                 else: black_blk_kn += blegs
@@ -98,21 +95,17 @@ class StageEvaluator:
                 if color == RED: red_mob += m
                 else: black_mob += m
             elif p == E:
-                # blocked eyes for elephants (consider only own-side legal directions)
                 beyes = self._elephant_blocked_eyes(board, c, r, color)
                 if color == RED: red_blk_el += beyes
                 else: black_blk_el += beyes
 
-        # king safety ring
         red_ks, black_ks = self._king_safety(board)
-        # Blend weights
         w_adv = self._blend(self.W_ADVISOR_OPEN, self.W_ADVISOR_END, phase)
         w_ele = self._blend(self.W_ELEPHANT_OPEN, self.W_ELEPHANT_END, phase)
         w_ring = self._blend(self.W_KING_RING_OPEN, self.W_KING_RING_END, phase)
         w_pawn_cross = self._blend(self.W_PAWN_CROSS_OPEN, self.W_PAWN_CROSS_END, phase)
         w_pawn_adv = self._blend(self.W_PAWN_ADV_OPEN, self.W_PAWN_ADV_END, phase)
         w_mob = self._blend(self.W_MOBILITY_OPEN, self.W_MOBILITY_END, phase)
-        # scores
         red_score = 0
         black_score = 0
         red_score += w_adv * red_counts[A] + w_ele * red_counts[E]
@@ -123,10 +116,8 @@ class StageEvaluator:
         black_cross = self._count_crossed_pawns(board, BLACK)
         red_score += w_pawn_cross * red_cross + w_pawn_adv * red_pawn_adv
         black_score += w_pawn_cross * black_cross + w_pawn_adv * black_pawn_adv
-        # mobility
         red_score += w_mob * red_mob
         black_score += w_mob * black_mob
-        # blocked penalties
         red_score -= self.W_BLOCKED_KNIGHT * red_blk_kn
         black_score -= self.W_BLOCKED_KNIGHT * black_blk_kn
         red_score -= self.W_BLOCKED_ELEPHANT * red_blk_el
@@ -135,7 +126,6 @@ class StageEvaluator:
         total = (mat + (red_score - black_score))
         return total * board.side_to_move
 
-    # Helpers
     def _blend(self, open_w, end_w, phase: float) -> float:
         return open_w * (1.0 - phase) + end_w * phase
 
@@ -194,7 +184,6 @@ class StageEvaluator:
             bc, br = c+dc//2, r+dr//2
             if not in_bounds(cc, rr):
                 continue
-            # elephants cannot cross river, ignore directions that are illegal by rule
             if color == RED and rr > 4: continue
             if color == BLACK and rr < 5: continue
             if board._get(bc, br) != EMPTY:

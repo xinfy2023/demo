@@ -1,17 +1,15 @@
 ﻿from typing import List, Tuple
 from src.common.constants import *
 
-# Helper: material values for MVV-LVA/SEE
 VAL = MATERIAL
 
 def see(board, mv: Tuple[int,int,int,int]) -> int:
-    """Static Exchange Evaluation for Chinese chess with cannon awareness.
-    Returns net material gain (>=0 means non-losing capture) from side-to-move perspective.
-    """
+    
     fc, fr, tc, tr = mv
     src = to_index(fc, fr)
     dst = to_index(tc, tr)
-    occ = list(board.pieces)  # local occupancy
+    occ = list(board.pieces)  
+
     side = board.side_to_move
     moving = occ[src]
     target = occ[dst]
@@ -21,7 +19,6 @@ def see(board, mv: Tuple[int,int,int,int]) -> int:
     gains: List[int] = []
     gains.append(VAL.get(abs(target), 0))
 
-    # apply first capture by the given move
     occ[dst] = moving
     occ[src] = EMPTY
     side = -side
@@ -32,17 +29,14 @@ def see(board, mv: Tuple[int,int,int,int]) -> int:
         if attacker_sq is None:
             break
         gains.append(VAL.get(abs(attacker_pc), 0) - last_gain)
-        # move attacker to target square
         occ[attacker_sq] = EMPTY
         occ[dst] = attacker_pc
         side = -side
         last_gain = gains[-1]
 
-    # backpropagate optimal play (correct sign form)
     for i in range(len(gains) - 1, 0, -1):
         gains[i-1] = -max(-gains[i-1], gains[i])
     return gains[0]
-
 
 def _least_valuable_attacker(occ: List[int], tc: int, tr: int, side: int):
     best_sq = None
@@ -61,11 +55,11 @@ def _least_valuable_attacker(occ: List[int], tc: int, tr: int, side: int):
                     best_pc = pc
     return best_sq, best_pc
 
-
 def _clear_between(occ: List[int], c1: int, r1: int, c2: int, r2: int) -> int:
-    """Return number of blockers between (exclusive)."""
+    
     if not (c1 == c2 or r1 == r2):
-        return 999  # not aligned
+        return 999  
+
     dc = 0 if c2 == c1 else (1 if c2 > c1 else -1)
     dr = 0 if r2 == r1 else (1 if r2 > r1 else -1)
     cc, rr = c1 + dc, r1 + dr
@@ -76,7 +70,6 @@ def _clear_between(occ: List[int], c1: int, r1: int, c2: int, r2: int) -> int:
         cc += dc
         rr += dr
     return cnt
-
 
 def _attacks_square(occ: List[int], ac: int, ar: int, tc: int, tr: int) -> bool:
     pc = occ[to_index(ac, ar)]
@@ -137,7 +130,6 @@ def _attacks_square(occ: List[int], ac: int, ar: int, tc: int, tr: int) -> bool:
             return True
         return False
     return False
-
 
 def mvv_lva(board, mv: Tuple[int,int,int,int]) -> int:
     fc, fr, tc, tr = mv

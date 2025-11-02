@@ -1,40 +1,32 @@
 ﻿from typing import List, Tuple, Optional
 from src.common.constants import *
 
-Move = Tuple[int, int, int, int]  # (from_c, from_r, to_c, to_r)
+Move = Tuple[int, int, int, int]  
 
 class Board:
-    """Board holds a 9x10 grid. Positive pieces are RED, negative are BLACK.
-    Coordinate: col x in [0..8] left->right, row y in [0..9] top->bottom. Red starts at top (y=0..3).
-    """
+    
     def __init__(self):
         self.pieces: List[int] = [EMPTY] * (BOARD_COLS * BOARD_ROWS)
         self.side_to_move: int = RED
-        self.history: List[Tuple[Move, int, int]] = []  # (move, captured, prev_hash)
-        # zobrist
+        self.history: List[Tuple[Move, int, int]] = []  
+
         self._init_zobrist()
         self.reset_start_position()
 
-    # Setup
     def reset_start_position(self):
         self.pieces = [EMPTY] * (BOARD_COLS * BOARD_ROWS)
         self.side_to_move = RED
-        # Red back rank (top)
         self._set(0,0, RED*R); self._set(1,0, RED*N); self._set(2,0, RED*E); self._set(3,0, RED*A)
         self._set(4,0, RED*K); self._set(5,0, RED*A); self._set(6,0, RED*E); self._set(7,0, RED*N); self._set(8,0, RED*R)
-        # Red cannons and pawns
         self._set(1,2, RED*C); self._set(7,2, RED*C)
         for x in [0,2,4,6,8]: self._set(x,3, RED*P)
-        # Black back rank (bottom)
         self._set(0,9, BLACK*R); self._set(1,9, BLACK*N); self._set(2,9, BLACK*E); self._set(3,9, BLACK*A)
         self._set(4,9, BLACK*K); self._set(5,9, BLACK*A); self._set(6,9, BLACK*E); self._set(7,9, BLACK*N); self._set(8,9, BLACK*R)
-        # Black cannons and pawns
         self._set(1,7, BLACK*C); self._set(7,7, BLACK*C)
         for x in [0,2,4,6,8]: self._set(x,6, BLACK*P)
         self.history.clear()
         self.hash = self._compute_hash_full()
 
-    # Access
     def _idx(self, c: int, r: int) -> int:
         return to_index(c, r)
 
@@ -44,7 +36,6 @@ class Board:
     def _set(self, c: int, r: int, pc: int):
         self.pieces[self._idx(c, r)] = pc
 
-    # Zobrist hashing
     def _init_zobrist(self):
         import random
         random.seed(20251029)
@@ -68,7 +59,6 @@ class Board:
             h ^= self.z_side
         return h
 
-    # Moves
     def generate_legal_moves(self) -> List[Move]:
         moves = self._generate_pseudo_moves()
         legal: List[Move] = []
@@ -82,7 +72,7 @@ class Board:
         return legal
 
     def generate_capture_moves(self) -> List[Move]:
-        """Generate legal capture moves only (uses self-check filtering)."""
+        
         cand: List[Move] = []
         stm = self.side_to_move
         for r in range(BOARD_ROWS):
@@ -147,7 +137,6 @@ class Board:
         moving = self.pieces[src]
         captured = self.pieces[dst]
         prev_hash = self.hash
-        # update hash incrementally
         color = 0 if moving > 0 else 1
         pidx = abs(moving) - 1
         self.hash ^= self.z_keys[color][pidx][src]
@@ -157,7 +146,6 @@ class Board:
             self.hash ^= self.z_keys[ccolor][cpidx][dst]
         self.hash ^= self.z_keys[color][pidx][dst]
         self.hash ^= self.z_side
-        # apply board
         self.pieces[dst] = moving
         self.pieces[src] = EMPTY
         self.history.append((mv, captured, prev_hash))
@@ -178,7 +166,6 @@ class Board:
     def _undo(self, mv: Move, captured: int):
         self.unmake_move()
 
-    # Check detection
     def is_in_check(self, color: int) -> bool:
         kc, kr = self._find_king(color)
         if kc is None:
@@ -194,8 +181,6 @@ class Board:
         return None, None
 
     def _is_square_attacked(self, c: int, r: int, by_color: int) -> bool:
-        # 1) Horizontal rays
-        # Left
         cc = c - 1
         blockers = 0
         while cc >= 0:
@@ -217,7 +202,6 @@ class Board:
                     return True
                 break
             cc2 -= 1
-        # Right
         cc = c + 1
         blockers = 0
         while cc < BOARD_COLS:
@@ -239,7 +223,6 @@ class Board:
                     return True
                 break
             cc2 += 1
-        # 2) Vertical rays (include flying general)
         rr = r - 1
         blockers = 0
         while rr >= 0:
@@ -287,12 +270,12 @@ class Board:
                 break
             rr2 += 1
 
-        # 3) Knights
         for (lc, lr, tc2, tr2) in [
             (1,0, 2,1), (1,0, 2,-1), (-1,0,-2,1), (-1,0,-2,-1),
             (0,1, 1,2), (0,1, -1,2), (0,-1, 1,-2), (0,-1, -1,-2)
         ]:
-            bc, br = c - tc2 + lc, r - tr2 + lr  # reverse
+            bc, br = c - tc2 + lc, r - tr2 + lr  
+
             oc, orr = c - tc2, r - tr2
             if not in_bounds(oc, orr) or not in_bounds(bc, br):
                 continue
@@ -302,7 +285,6 @@ class Board:
             if pc != EMPTY and (1 if pc > 0 else -1) == by_color and abs(pc) == N:
                 return True
 
-        # 4) Advisors (within palace)
         palace_cols_red = range(3,6)
         palace_rows_red = range(0,3)
         palace_cols_black = range(3,6)
@@ -320,7 +302,6 @@ class Board:
                     if oc in palace_cols_black and orr in palace_rows_black:
                         return True
 
-        # 5) Elephants (2-step diag, eye empty, cannot cross river)
         for dc, dr in [(2,2),(2,-2),(-2,2),(-2,-2)]:
             oc, orr = c - dc, r - dr
             bc, br = c - dc//2, r - dr//2
@@ -335,7 +316,6 @@ class Board:
                 if pc < 0 and orr >= 5 and r >= 5:
                     return True
 
-        # 6) Pawns
         if by_color == RED:
             oc, orr = c, r - 1
             if in_bounds(oc, orr) and self._get(oc, orr) == RED*P:
@@ -355,7 +335,6 @@ class Board:
 
         return False
 
-    # Piece move generators
     def _rook_moves(self, c, r):
         ms = []
         color = 1 if self._get(c, r) > 0 else -1
@@ -377,14 +356,12 @@ class Board:
         color = 1 if self._get(c, r) > 0 else -1
         for dc, dr in [(1,0),(-1,0),(0,1),(0,-1)]:
             cc, rr = c+dc, r+dr
-            # quiet moves until first blocker
             while in_bounds(cc, rr):
                 pc = self._get(cc, rr)
                 if pc == EMPTY:
                     ms.append((c,r,cc,rr))
                     cc += dc; rr += dr
                 else:
-                    # jump over screen, then first enemy can be captured
                     cc2, rr2 = cc+dc, rr+dr
                     while in_bounds(cc2, rr2):
                         pc2 = self._get(cc2, rr2)
@@ -444,7 +421,6 @@ class Board:
                 pc = self._get(cc, rr)
                 if pc == EMPTY or (1 if pc > 0 else -1) != color:
                     ms.append((c,r,cc,rr))
-        # flying general capture
         cc, rr = c, r + (1 if color == RED else -1)
         while in_bounds(cc, rr):
             pc = self._get(cc, rr)
@@ -485,7 +461,6 @@ class Board:
                 ms.append((c,r,cc,rr))
         return ms
 
-    # Move formatting
     @staticmethod
     def move_to_ucci(mv: Move) -> str:
         fc, fr, tc, tr = mv
