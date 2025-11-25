@@ -88,7 +88,7 @@ class TkChess:
         self.current_strategy = strategy  
 
         self.root = tk.Tk()
-        self.root.title('中国象棋 AI - Chinese Chess')
+        self.root.title('Chinese Chess')
         self.root.configure(bg=COLOR_SCHEME['bg'])
 
         main_frame = tk.Frame(self.root, bg=COLOR_SCHEME['bg'])
@@ -99,7 +99,7 @@ class TkChess:
 
         title_label = tk.Label(
             board_card,
-            text='中国象棋 Chinese Chess',
+            text='Chinese Chess',
             font=('Microsoft YaHei', 18, 'bold'),
             bg=COLOR_SCHEME['card_bg'],
             fg=COLOR_SCHEME['text_primary']
@@ -119,7 +119,7 @@ class TkChess:
 
         self.status = tk.Label(
             board_card,
-            text='准备就绪 Ready',
+            text='Ready',
             font=('Microsoft YaHei', 10),
             bg=COLOR_SCHEME['card_bg'],
             fg=COLOR_SCHEME['text_secondary'],
@@ -278,7 +278,7 @@ class TkChess:
                     return  
 
                 except Exception as e:
-                    print(f"加载自定义背景失败: {e}，使用默认木纹背景")
+                    print(f"加载自定义背景失败: {e}")
 
         img = Image.new('RGB', (width, height), COLOR_SCHEME['board_light'])
         draw = ImageDraw.Draw(img)
@@ -635,13 +635,13 @@ class TkChess:
     def ai_move(self):
         if self.ai_play_black and self.board.side_to_move == BLACK:
             self.thinking = True
-            self.status.config(text='AI思考中...')
+            self.status.config(text='思考中...')
             self.root.update()
 
             mv = self.engine.searcher.search(self.board)
 
             if mv is None:
-                messagebox.showinfo('游戏结束', 'AI无合法走法')
+                messagebox.showinfo('游戏结束')
                 self.thinking = False
                 return
 
@@ -650,7 +650,7 @@ class TkChess:
             self.last_ai_move = mv  
 
             self.board.make_move(mv)
-            self.status.config(text=f'AI走棋: {move_str}')
+            self.status.config(text=f'走棋: {move_str}')
 
             self._update_history()
 
